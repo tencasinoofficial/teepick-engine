@@ -1,0 +1,38 @@
+# Phala Cloud (dstack, Intel TDX) deployment of the teepick draw engine.
+# OS image: production dstack (no SSH debug shell) — must equal deploy/tee-os.txt.
+# The image is pinned by digest: the image GitHub Actions built from this repository (see the GitHub Release of the version).
+# This file's hash is measured into the TEE (compose-hash in RTMR3), so anyone can recompute it and compare.
+# One encrypted secret (only the TEE can decrypt it): ENGINE_TOKEN — the teepick site uses it to open the current slot of a
+# game for a round id and to commit the picks hash. No route returns a seed before draws_at, with or without the token.
+# Round seeds and the signing key are derived from the dstack KMS key of this app; nothing secret is stored on disk.
+# Public address: the Phala gateway https://<app-id>-8790.<gateway> (TLS ends inside the dstack gateway TEE).
+services:
+  engine:
+    image: ghcr.io/tencasinoofficial/teepick-engine@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    restart: always
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 1024m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "5"
+    ports:
+      - "8790:8790"
+    environment:
+      - ENGINE_MODE=dstack
+      - ENGINE_DATA=/data/
+      - ENGINE_TOKEN=${ENGINE_TOKEN}
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+      - data:/data
+
+volumes:
+  data:
