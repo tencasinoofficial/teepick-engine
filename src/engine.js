@@ -124,7 +124,9 @@ async function handle(req, res) {
   if (p === '/' ) { res.writeHead(302, { location: '/ai' }); return res.end(); }
   if (p === '/ai' || p === '/ai.html') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
-    return res.end(aiPage({ info: info(), recent: await recent(null, 12, now), att: ATT }));
+    const fg = u.searchParams.get('game'), fs_ = +u.searchParams.get('slot');
+    const focus = core.GAMES[fg] && core.isSlot(fs_) ? (await roundView(fg, fs_, now)) || { game: fg, slot: fs_, missing: true } : null;
+    return res.end(aiPage({ info: info(), recent: await recent(null, 30, now), att: ATT, focus }));
   }
   if (p === '/round/open' && req.method === 'POST') {
     if (!authed(req)) return json(res, 401, { error: 'AUTH' });

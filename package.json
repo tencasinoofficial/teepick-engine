@@ -1,6 +1,6 @@
 {
   "name": "teepick-engine",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "teepick draw engine — runs inside an Intel TDX TEE (Phala Cloud), seals every round before picks close and signs every result",
   "private": true,
   "license": "MIT",

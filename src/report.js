@@ -3,7 +3,17 @@
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const iso = ms => ms ? new Date(ms).toISOString() : '';
 
-function aiPage({ info, recent, att }) {
+function focusBlock(f) {
+  if (!f) return '';
+  if (f.missing) return `<h2>Round ${esc(f.game)} / slot ${f.slot}</h2><p><b>This engine has never opened this slot.</b> A round shown on teepick.net for this slot was not sealed by this engine.</p>`;
+  const o = JSON.parse(f.open.msg), v = f.reveal ? JSON.parse(f.reveal.msg) : null, p = f.picks ? JSON.parse(f.picks.msg) : null;
+  const row = (k, val) => `<tr><th>${esc(k)}</th><td><code>${esc(val)}</code></td></tr>`;
+  return `<h2>Round ${esc(f.game)} / slot ${f.slot} (teepick round id ${f.round_id})</h2>
+<p>Status: <b>${f.status === 'revealed' ? 'revealed' : 'sealed — the seed stays inside the TEE until draws_at'}</b>. Signed by key <code>${esc(o.key_id)}</code>.</p>
+<table>${row('seed_hash (sealed)', o.seed_hash)}${row('opened_at (sealed at)', iso(o.opened_at))}${row('closes_at (picks close)', iso(o.closes_at))}${row('draws_at (reveal)', iso(o.draws_at))}${row('sealed before picks closed', o.opened_at < o.closes_at ? 'yes' : 'NO')}${p ? row('picks_hash (signed ' + iso(p.committed_at) + ')', p.picks_hash) : ''}${v ? row('server_seed', v.server_seed) + row('result', JSON.stringify(v.result)) + row('summary', JSON.stringify(v.summary)) + row('fair.js version', v.fair) : ''}${row('open signature', f.open.sig)}${v ? row('reveal signature', f.reveal.sig) : ''}</table>`;
+}
+
+function aiPage({ info, recent, att, focus }) {
   const I = info, base = I.public_url || '';
   const commitUrl = `${I.repo}/tree/${I.commit}`;
   const rows = (recent || []).map(r => {
@@ -15,6 +25,7 @@ function aiPage({ info, recent, att }) {
 <h1>teepick draw engine — verification report</h1>
 <p>This page is served by the engine itself, from inside an Intel TDX TEE on Phala Cloud (dstack). teepick (<a href="${esc(I.site)}">${esc(I.site)}</a>) is a free community game site: no money, points have no cash value. Every round result is made here, not on the teepick web server.</p>
 
+${focusBlock(focus)}
 <h2>1. What runs here (compare these strings)</h2>
 <table>
 <tr><th>engine version</th><td><code>${esc(I.engine)}</code></td></tr>
