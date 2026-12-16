@@ -53,6 +53,12 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
     ok(v.seedOk && v.resultOk, g + ' fair.verify ok');
   }
   ok(core.picksHashOf([]) === core.sha256(''), 'empty picks hash');
+  // rules bundle: deterministic hash, probabilities sum to 1, bound into report_data
+  const R = require('../src/rules.js').rules();
+  ok(/^[0-9a-f]{64}$/.test(R.rules_hash) && R.rules_hash === core.sha256(fair.canon(R.bundle)), 'rules_hash = sha256(canon(bundle))');
+  for (const [g, ms] of Object.entries(R.bundle.probability)) { if (g === 'crash') continue; for (const [mk, vals] of Object.entries(ms)) { let s = 0n, t = 0n; for (const v of Object.values(vals)) { const [x, y] = v.split('/').map(BigInt); if (!t) t = y; s += x * (t / y); } ok(s === t, `${g}.${mk} probabilities sum to 1`); } }
+  ok(R.bundle.probability.number.sum_oe.even.endsWith('/3535316142212174320'), 'number total = C(80,20)');
+  ok(tee.reportDataFor('A', 'B') !== tee.reportDataFor('A', 'C'), 'report_data depends on rules_hash');
   ok(core.picksHashOf([{ id: 2, user_id: 1, market: 'a', choice: 'b' }, { id: 1, user_id: 3, market: 'c', choice: 'd' }]) === core.sha256('1|3|c|d\n2|1|a|b\n'), 'picks hash sorted by id');
 
   // HTTP routes in dev mode
@@ -69,6 +75,8 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
   ok((await post('/round/open', { game: 'crash', slot: cs, round_id: 77 }, { 'content-type': 'application/json' })).status === 401, 'open needs token');
   const r1 = await (await post('/round/open', { game: 'crash', slot: cs, round_id: 77 })).json();
   ok(r1.open && JSON.parse(r1.open.msg).round_id === 77, 'open ok');
+  ok(JSON.parse(r1.open.msg).rules_hash === R.rules_hash, 'pre-round proof carries rules_hash');
+  ok((await (await fetch(base + '/rules')).json()).rules_hash === R.rules_hash, '/rules serves the bundle');
   const r2 = await post('/round/open', { game: 'crash', slot: cs, round_id: 78 });
   ok(r2.status === 409 && (await r2.json()).error === 'BOUND', 'second round id for the slot refused');
   const r3 = await (await post('/round/open', { game: 'crash', slot: cs, round_id: 77 })).json();

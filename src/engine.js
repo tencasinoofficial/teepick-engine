@@ -11,6 +11,8 @@ const fair = require('./fair.js');
 const tee = require('./tee.js');
 const { treeId, blobId } = require('./gitid.js');
 const { aiPage } = require('./report.js');
+const { rules } = require('./rules.js');
+const RULES = rules();
 const PKG = require('../package.json');
 
 const ENGINE = 'teepick-engine-' + PKG.version;
@@ -72,14 +74,14 @@ function loadLog() {
   }
 }
 
-let KEY = null, MASTER = null, KEY_ID = null, SPKI = null, KEY_CHAIN = null, ATT = null, INTEL_REPORT = null, PUBLIC_URL = '';
+let KEY = null, MASTER = null, KEY_ID = null, SPKI = null, KEY_CHAIN = null, ATT = null, INTEL_REPORT = null, PUBLIC_URL = '', IMAGE = null;
 const signMsg = msg => crypto.sign('sha256', Buffer.from(msg, 'utf8'), { key: KEY, dsaEncoding: 'ieee-p1363' }).toString('base64');
 const revealCache = new Map();
 async function reveal(game, slot) {
   const k = game + '|' + slot, b = bind.get(k); if (!b) return null;
   if (revealCache.has(k)) return revealCache.get(k);
   const picksHash = b.picks ? JSON.parse(b.picks.msg).picks_hash : null;
-  const body = await core.revealBody({ engine: ENGINE, keyId: KEY_ID, game, slot, roundId: b.round_id, master: MASTER, picksHash });
+  const body = await core.revealBody({ engine: ENGINE, keyId: KEY_ID, game, slot, roundId: b.round_id, master: MASTER, picksHash, rulesHash: RULES.rules_hash });
   const msg = JSON.stringify(body), o = { msg, sig: signMsg(msg) };
   revealCache.set(k, o); if (revealCache.size > 6000) revealCache.delete(revealCache.keys().next().value);
   return o;
@@ -99,7 +101,9 @@ function info() {
   return {
     engine: ENGINE, mode: MODE, commit: COMMIT, repo: 'https://github.com/' + REPO, git: GIT, fair: fair.VERSION, fair_js_sha256: FAIR_SHA256,
     key: { alg: 'ECDSA P-256 SHA-256 (signature = IEEE P1363 r||s, base64)', key_id: KEY_ID, spki_base64: SPKI, key_id_rule: 'first 16 hex of sha256(spki_base64)' },
-    report_data: tee.reportDataFor(SPKI), report_data_rule: 'sha256("teepick-engine-key-v1|" + spki_base64)',
+    rules_hash: RULES.rules_hash, rules: '/rules', rules_hash_rule: 'sha256(canonical JSON of /rules bundle: keys sorted, no spaces) — rebuild with node tools/rules.mjs',
+    image: IMAGE,
+    report_data: tee.reportDataFor(SPKI, RULES.rules_hash), report_data_rule: 'sha256("teepick-engine-key-v1|" + spki_base64 + "|" + rules_hash)',
     tee: ATT ? { type: ATT.type, app_id: ATT.appId, instance_id: ATT.instanceId, compose_hash: ATT.composeHash, attestation: '/attestation', intel_report: INTEL_REPORT, trust_center: ATT.appId ? `https://trust.phala.com/app/${ATT.appId}` : null } : null,
     clock: { ok: clockOk(), offset_ms: clock.offset_ms, checked_at: clock.checked_at, sources: clock.sources.map(s => s.src) },
     games: core.GAMES, site: SITE, public_url: PUBLIC_URL || null, report: '/ai', now: Date.now()
@@ -114,6 +118,7 @@ async function handle(req, res) {
   const u = new URL(req.url, 'http://x'), p = u.pathname, now = Date.now();
   if (p === '/health') return json(res, 200, { ok: true, engine: ENGINE, key_id: KEY_ID, clock_ok: clockOk(), rounds: bind.size });
   if (p === '/info' || p === '/.well-known/teepick-engine.json') return json(res, 200, p === '/info' ? info() : { ...info(), recent: await recent(null, 30, now) });
+  if (p === '/rules') return json(res, 200, { rules_hash: RULES.rules_hash, bundle: RULES.bundle });
   if (p === '/attestation') return ATT ? json(res, 200, { key_id: KEY_ID, spki_base64: SPKI, key_signature_chain: KEY_CHAIN, ...ATT }) : json(res, 404, { error: 'NOT_IN_TEE', mode: MODE });
   if (p === '/round' && req.method === 'GET') {
     const game = u.searchParams.get('game'), slot = +u.searchParams.get('slot');
@@ -136,7 +141,7 @@ async function handle(req, res) {
     if (err) return json(res, 409, { error: err });
     const k = game + '|' + slot, have = bind.get(k);
     if (have) return have.round_id === roundId ? json(res, 200, { open: have.open, existing: true }) : json(res, 409, { error: 'BOUND', round_id: have.round_id, open: have.open });
-    const body = core.openBody({ engine: ENGINE, keyId: KEY_ID, game, slot, roundId, master: MASTER, openedAt: now });
+    const body = core.openBody({ engine: ENGINE, keyId: KEY_ID, game, slot, roundId, master: MASTER, openedAt: now, rulesHash: RULES.rules_hash, commit: COMMIT, image: IMAGE, composeHash: ATT && ATT.composeHash });
     const msg = JSON.stringify(body), o = { msg, sig: signMsg(msg) };
     append({ t: 'open', game, slot, round_id: roundId, msg, sig: o.sig });
     bind.set(k, { round_id: roundId, open: o, picks: null, draws_at: body.draws_at });
@@ -164,7 +169,8 @@ async function handle(req, res) {
   const sk = tee.signingKey(km.key);
   KEY = sk.priv; SPKI = sk.spki; KEY_ID = core.sha256(SPKI).slice(0, 16); MASTER = tee.masterOf(km.key); KEY_CHAIN = km.signatureChain;
   if (MODE === 'dstack') {
-    ATT = await tee.attestation(SPKI);
+    ATT = await tee.attestation(SPKI, RULES.rules_hash);
+    IMAGE = (String(ATT.appCompose || '').match(/ghcr\.io\/[\w./-]+@sha256:[0-9a-f]{64}/) || [])[0] || null;
     PUBLIC_URL = ATT.appId ? `https://${ATT.appId}-${PORT}.dstack-pha1-prod5.phala.network` : '';
     // upload the quote (public data) to Phala's TEE Attestation Explorer, which checks Intel's signature
     (async () => { for (let i = 0; i < 5 && !INTEL_REPORT; i++) { try { const fd = new FormData(); fd.append('hex', String(ATT.quote).replace(/^0x/, '')); const r = await (await fetch('https://proof.t16z.com/api/upload', { method: 'POST', body: fd, signal: AbortSignal.timeout(20000) })).json(); if (r && r.success && (r.checksum || r.id)) INTEL_REPORT = `https://proof.t16z.com/reports/${r.checksum || r.id}`; } catch { } if (!INTEL_REPORT) await new Promise(r => setTimeout(r, 30000)); } })();

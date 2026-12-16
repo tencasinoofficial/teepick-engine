@@ -1,7 +1,7 @@
 // TEE glue: the key material and the attestation come from the dstack guest agent (Phala Cloud, Intel TDX).
 //  - GetKey: a key the dstack KMS gives only to this app (same app id → same key, after restarts and updates too).
 //    The round seeds and the signing key are derived from it, so nothing secret is written to disk.
-//  - GetQuote: an Intel TDX quote whose report_data = SHA-256("teepick-engine-key-v1|" + signing public key).
+//  - GetQuote: an Intel TDX quote whose report_data = SHA-256("teepick-engine-key-v1|" + signing public key + "|" + rules_hash).
 //    That binds the signing key to the measured code: only this code inside this TEE has the private key.
 // No npm packages.
 'use strict';
@@ -10,7 +10,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const SOCKETS = ['/var/run/dstack.sock', '/run/dstack.sock', '/var/run/dstack/dstack.sock', '/run/dstack/dstack.sock'];
-const reportDataFor = spkiB64 => crypto.createHash('sha256').update('teepick-engine-key-v1|' + spkiB64).digest('hex');
+// report_data binds the signing key AND the published rules bundle to the measured TEE.
+const reportDataFor = (spkiB64, rulesHash) => crypto.createHash('sha256').update('teepick-engine-key-v1|' + spkiB64 + '|' + rulesHash).digest('hex');
 
 function rpc(socketPath, path, payload) {
   return new Promise((resolve, reject) => {
@@ -58,8 +59,8 @@ function signingKey(material) {
 }
 const masterOf = material => crypto.createHmac('sha256', material).update('teepick-master-v1').digest();
 
-async function attestation(spkiB64) {
-  const s = sock(), reportData = reportDataFor(spkiB64);
+async function attestation(spkiB64, rulesHash) {
+  const s = sock(), reportData = reportDataFor(spkiB64, rulesHash);
   const q = await rpc(s, '/GetQuote', { report_data: reportData });
   let app = {};
   try {

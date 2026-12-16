@@ -15,10 +15,27 @@ This repository is everything that runs there: `src/` (no npm dependencies), the
 | After picks close the site commits `sha256(picks)`; the engine signs it and includes it in the reveal. | `/round/picks` |
 | `result = fair.compute(game, round_id, seed)` — `src/fair.js` is byte-identical to `https://teepick.net/fair.js`. | `src/fair.js` |
 | The TEE clock is confirmed against two TLS time sources every minute; open/commit/reveal are refused otherwise. | `src/engine.js` |
-| Signing key: ECDSA P-256, derived in the TEE and bound to the Intel TDX quote (`report_data = sha256("teepick-engine-key-v1|" + spki)`). | `src/tee.js` |
+| Signing key: ECDSA P-256, derived in the TEE and bound to the Intel TDX quote (`report_data = sha256("teepick-engine-key-v1|" + spki + "|" + rules_hash)`). | `src/tee.js` |
 
 What the site operator can still do: void a round (listed publicly with a reason) and decide which picks to accept before
 the picks hash is committed. It cannot choose, see early, or change a seed or a result.
+
+## Before a round starts: the pre-round proof
+
+When teepick opens a round, the engine signs one message **before anyone can pick**:
+
+`game, slot, round_id, opens_at, closes_at, draws_at, seed_hash, opened_at, rules_hash, engine_commit, image, compose_hash`
+
+- `rules_hash` = sha256 of the published rules bundle (`GET /rules`, rebuild with `node tools/rules.mjs`): the exact
+  algorithm, exact probability of every outcome (fractions), rewards and timing of every game.
+- `rules_hash` and the signing public key are both bound into the Intel TDX quote: `report_data = sha256("teepick-engine-key-v1|" + spki + "|" + rules_hash)`.
+- `image` / `compose_hash` / `engine_commit` = what the TEE measured; the GitHub Release of the version lists the image digest and commit.
+
+So, before picking, anyone can check by comparing strings: this round is sealed (seed_hash), by this public code
+(commit, image, compose hash on trust.phala.com), under these published rules (rules_hash), with a key that only exists in that TEE.
+
+The engine's only inputs that affect anything are `POST /round/open {game, slot, round_id}` (the current slot only, once)
+and `POST /round/picks {game, slot, picks_hash}` (after picks close, once). Neither can influence the seed or the result.
 
 ## Timing
 
@@ -30,6 +47,7 @@ Games and cycles: `src/games.js` (ball/ladder/number/race 300 s, wheel 180 s, cr
 | Route | |
 |---|---|
 | `GET /ai` | human/AI-readable report (HTML, no scripts) |
+| `GET /rules` | the rules bundle and `rules_hash` |
 | `GET /info` · `/.well-known/teepick-engine.json` | version, commit, git ids of loaded files, key, report_data, TEE app id, compose hash, clock |
 | `GET /attestation` | TDX quote, event log, vm config, appCompose, KMS key signature chain |
 | `GET /round?game=&slot=` | open message+signature; picks commitment; reveal (seed, result) after `draws_at` |

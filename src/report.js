@@ -37,6 +37,8 @@ ${focusBlock(focus)}
 <tr><th>TEE app id</th><td><code>${esc(I.tee && I.tee.app_id)}</code> — Phala Trust Center: ${I.tee && I.tee.trust_center ? `<a href="${esc(I.tee.trust_center)}">${esc(I.tee.trust_center)}</a>` : '-'}</td></tr>
 <tr><th>compose hash (measured into RTMR3)</th><td><code>${esc(I.tee && I.tee.compose_hash)}</code> — the deployment file pins the image by digest; see <a href="${esc(base)}/attestation">/attestation</a> (appCompose)</td></tr>
 <tr><th>Intel quote check</th><td>${I.tee && I.tee.intel_report ? `<a href="${esc(I.tee.intel_report)}">${esc(I.tee.intel_report)}</a>` : 'pending (uploaded after start)'}</td></tr>
+<tr><th>rules_hash</th><td><code>${esc(I.rules_hash)}</code> — sha256 of the published rules bundle (<a href="${esc(base)}/rules">/rules</a>: algorithm, probabilities, rewards, timing). Bound into the quote's report_data and into every round's pre-round proof.</td></tr>
+<tr><th>image</th><td><code>${esc(I.image)}</code></td></tr>
 <tr><th>signing key (P-256)</th><td>key_id <code>${esc(I.key.key_id)}</code><br>spki <code>${esc(I.key.spki_base64)}</code></td></tr>
 <tr><th>quote report_data</th><td><code>${esc(I.report_data)}</code> = ${esc(I.report_data_rule)}. The TDX quote at <a href="${esc(base)}/attestation">/attestation</a> carries this value, so the private key was created inside this measured TEE and never leaves it.</td></tr>
 <tr><th>clock</th><td>${I.clock.ok ? 'checked' : 'NOT confirmed — engine refuses to open or reveal'} (offset ${esc(I.clock.offset_ms)} ms vs ${esc((I.clock.sources || []).join(', '))})</td></tr>

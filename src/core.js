@@ -42,24 +42,26 @@ function picksError(game, slot, now) {
 const revealReady = (game, slot, now) => now >= times(game, slot).draws_at;
 
 // Signed messages: JSON with a fixed key order. Verifiers check the signature over the exact string.
-function openBody({ engine, keyId, game, slot, roundId, master, openedAt }) {
+// The pre-round proof: signed when the round opens, before anyone picks. It names the exact code, deployment and rules.
+function openBody({ engine, keyId, game, slot, roundId, master, openedAt, rulesHash, commit, image, composeHash }) {
   const t = times(game, slot);
   return {
     v: 1, type: 'teepick-open', engine, key_id: keyId, game, slot, round_id: roundId,
     opens_at: t.opens_at, closes_at: t.closes_at, draws_at: t.draws_at,
-    seed_hash: sha256(seedFor(master, game, slot)), opened_at: openedAt
+    seed_hash: sha256(seedFor(master, game, slot)), opened_at: openedAt,
+    rules_hash: rulesHash || null, engine_commit: commit || null, image: image || null, compose_hash: composeHash || null
   };
 }
 function picksBody({ engine, keyId, game, slot, roundId, seedHash, picksHash, committedAt }) {
   return { v: 1, type: 'teepick-picks', engine, key_id: keyId, game, slot, round_id: roundId, seed_hash: seedHash, picks_hash: picksHash, committed_at: committedAt };
 }
-async function revealBody({ engine, keyId, game, slot, roundId, master, picksHash }) {
+async function revealBody({ engine, keyId, game, slot, roundId, master, picksHash, rulesHash }) {
   const seed = seedFor(master, game, slot);
   const c = await fair.compute(game, roundId, seed);
   return {
     v: 1, type: 'teepick-reveal', engine, key_id: keyId, game, slot, round_id: roundId,
     seed_hash: sha256(seed), server_seed: seed, fair: fair.VERSION, result: c.result, summary: c.summary,
-    picks_hash: picksHash || null, revealed_at: times(game, slot).draws_at
+    picks_hash: picksHash || null, rules_hash: rulesHash || null, revealed_at: times(game, slot).draws_at
   };
 }
 

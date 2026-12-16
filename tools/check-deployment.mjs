@@ -39,8 +39,12 @@ try {
 } catch (e) { step(false, 'quote is a genuine Intel TDX quote', `explorer unreachable (${e.message}) — verify with dcap-qvl instead`); }
 
 // 2. report_data binds the signing key
-const want = sha256('teepick-engine-key-v1|' + info.key.spki_base64), q = String(a.quote).replace(/^0x/, '');
-step(q.slice(1136, 1200).toLowerCase() === want && a.reportData === want && a.spki_base64 === info.key.spki_base64, 'quote report_data = SHA-256("teepick-engine-key-v1|" + engine public key)', want);
+const want = sha256('teepick-engine-key-v1|' + info.key.spki_base64 + '|' + info.rules_hash), q = String(a.quote).replace(/^0x/, '');
+step(q.slice(1136, 1200).toLowerCase() === want && a.reportData === want && a.spki_base64 === info.key.spki_base64, 'quote report_data = SHA-256("teepick-engine-key-v1|" + engine public key + "|" + rules_hash)', want);
+// 2b. the rules bundle this checkout builds = the one the engine runs (and is bound into report_data above)
+{ const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url); const fairM = req('../src/fair.js'); const mine = req('../src/rules.js').rules();
+  const live = await (await fetch(BASE + '/rules')).json();
+  step(mine.rules_hash === info.rules_hash && live.rules_hash === info.rules_hash && sha256(fairM.canon(live.bundle)) === info.rules_hash, 'rules bundle built from this checkout = the engine rules_hash (published at /rules)', info.rules_hash); }
 step(sha256(info.key.spki_base64).slice(0, 16) === info.key.key_id, 'key_id = first 16 hex of SHA-256(public key)', info.key.key_id);
 
 // 3. compose measured, image pinned by digest
