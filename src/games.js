@@ -6,6 +6,8 @@
 'use strict';
 const GAMES = {
   ball:   { cycle_sec: 300, close_before_sec: 10 },
+  speedball:  { cycle_sec: 180, close_before_sec: 10 },
+  studioball: { cycle_sec: 600, close_before_sec: 10 },
   ladder: { cycle_sec: 300, close_before_sec: 10 },
   number: { cycle_sec: 300, close_before_sec: 10 },
   race:   { cycle_sec: 300, close_before_sec: 10 },

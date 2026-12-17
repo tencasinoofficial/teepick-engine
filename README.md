@@ -40,7 +40,7 @@ and `POST /round/picks {game, slot, picks_hash}` (after picks close, once). Neit
 ## Timing
 
 `draws_at = slot × cycle_sec × 1000` (Unix ms), `opens_at = draws_at − cycle`, `closes_at = draws_at − close_before`.
-Games and cycles: `src/games.js` (ball/ladder/number/race 300 s, wheel 180 s, crash 60 s; picks close 10 s before).
+Games and cycles: `src/games.js` (ball/ladder/number/race 300 s, speedball 180 s, studioball 600 s, wheel 180 s, crash 60 s; picks close 10 s before; speedball and studioball use the ball algorithm, fair-1.1.0).
 
 ## Routes
 

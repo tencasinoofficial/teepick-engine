@@ -40,9 +40,12 @@ function bundle() {
     wheel: { seg: Object.fromEntries(Object.keys(wheelCounts).sort().map(k => [k, frac(wheelCounts[k], 54)])) },
     crash: { target: { '1.5': crashAtLeast(3, 2), 2: crashAtLeast(2, 1), 5: crashAtLeast(5, 1), 10: crashAtLeast(10, 1) } }
   };
+  probability.speedball = probability.ball; probability.studioball = probability.ball;
   const algorithm = {
     rng: 'h(i) = HMAC-SHA256(key = server_seed as UTF-8 hex text, msg = "teepick:" + game + ":" + round_id + ":" + i); bytes read 4 at a time as big-endian u32; int(n) by rejection sampling (u < floor(2^32/n)*n → u mod n); shuffle = Fisher-Yates from the end',
     ball: 'shuffle 1..28, first 5 = normal balls; power = int(10); sum = sum of 5',
+    speedball: 'same as ball (game name in the HMAC message, so results differ per game)',
+    studioball: 'same as ball (game name in the HMAC message, so results differ per game)',
     ladder: 'start = int(2)==0 ? left : right; lines = int(2)==0 ? 3 : 4; odd if (left,4) or (right,3)',
     number: 'shuffle 1..80, first 20 sorted; sum',
     race: 'shuffle 1..6 = finishing order; winner = first',

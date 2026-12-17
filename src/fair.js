@@ -8,7 +8,7 @@
   else root.TPFair = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var VERSION = 'fair-1.0.0';
+  var VERSION = 'fair-1.1.0';
 
   var nodeCrypto = null;
   function nc() {
@@ -136,6 +136,10 @@
       target: { label: '자동 멈춤 배수', choices: [['1.5', '1.5×'], ['2', '2×'], ['5', '5×'], ['10', '10×']], reward: { '1.5': 8, '2': 10, '5': 25, '10': 50 } }
     }
   };
+  // fair-1.1.0: 파워볼과 뽑기 규칙·시장·보상이 완전히 같은 변형 게임(주기만 다름). 게임 이름이 HMAC 메시지에 들어가므로 결과는 게임마다 따로 나온다.
+  var BALL_LIKE = { ball: true, speedball: true, studioball: true };
+  MARKETS.speedball = MARKETS.ball;
+  MARKETS.studioball = MARKETS.ball;
   function reward(game, market, choice) {
     var m = MARKETS[game] && MARKETS[game][market];
     if (!m) return 0;
@@ -164,7 +168,7 @@
     if (!/^[0-9a-f]{64}$/.test(serverSeed)) throw new Error('server_seed 형식 오류');
     var s = new Stream(serverSeed, game, String(roundId));
     var result, summary;
-    if (game === 'ball') {
+    if (BALL_LIKE[game] === true) {
       var pool = await s.shuffle(range(1, 28));
       var balls = pool.slice(0, 5);
       var power = await s.int(10);
@@ -231,7 +235,7 @@
 
   return {
     VERSION: VERSION, compute: compute, verify: verify, sha256Hex: sha256Hex, setMode: setMode,
-    MARKETS: MARKETS, WHEEL_LAYOUT: WHEEL_LAYOUT, WHEEL_MULT: WHEEL_MULT, RACERS: RACERS,
+    MARKETS: MARKETS, BALL_LIKE: BALL_LIKE, WHEEL_LAYOUT: WHEEL_LAYOUT, WHEEL_MULT: WHEEL_MULT, RACERS: RACERS,
     reward: reward, validChoice: validChoice, isHit: isHit, label: label, canon: canon
   };
 });
